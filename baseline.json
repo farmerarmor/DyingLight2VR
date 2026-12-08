@@ -1,22 +1,18 @@
 [
   {
     "file": "DyingLightGame_x64_rwdi.exe",
-    "sha256": "8a3c05f4f953d052a13df1b801f9e992a0116c93989ef8ad4399372453ac7d29",
-    "machine": "0x8664"
+    "sha256": "52209a787fa6ba8d44365e45c31c2b38dce4a686ad99b2c2276217fa1c5a2a85"
   },
   {
     "file": "engine_x64_rwdi.dll",
-    "sha256": "a06519ee1fd79de1d665215f38e6b89f2b074bf9745912c64a6f0684617adb63",
-    "machine": "0x8664"
+    "sha256": "c7ac6c3d987fdcff556110bb817c2660ab047d2a515a7364e31bd90595e78529"
   },
   {
     "file": "gamedll_ph_x64_rwdi.dll",
-    "sha256": "b417213b3b1e70b9bb589b88d388bb99dd213b9082d44ef38f4021146f6ee6c4",
-    "machine": "0x8664"
+    "sha256": "5b77114edc0e647c8f1ef307a626fa97df93110c67488dbd62bf4198181d2711"
   },
   {
     "file": "rd3d12_x64_rwdi.dll",
-    "sha256": "5df9686d1ddd50ed4559ce449ae5a01d2bd03a8a4b9c2d71d0ef9cf3629b61e2",
-    "machine": "0x8664"
+    "sha256": "2c19f2cb261fcfa83529a76e9da0724e8b8cae7d9884a4048e1320d9eb1b4fe5"
   }
 ]

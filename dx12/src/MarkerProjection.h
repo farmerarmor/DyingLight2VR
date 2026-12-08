@@ -6,9 +6,9 @@
 namespace MarkerProjection {
 // Return addresses of the HUD world-position consumers, plus its edge-clamp
 // wrapper (whose only caller is the same HUD). Excludes aiming/interaction rays.
-inline constexpr uintptr_t callers[]={0x165da13,0x1691fb4,0x1692036,0x1693b38,
- 0x1697b47,0x169bb5d,0x169dcd6,0x169e3f4,0x16a0421,0x16a0cc4,
- 0x16a5b96,0x16b30c3,0x16b33d2,0x16b3462,0x180a05a};
+inline constexpr uintptr_t callers[]={0x169d7b3,0x16d3694,0x16d3716,0x16d5218,
+ 0x16dcb3e,0x16dec96,0x16df3b4,0x16e19e1,0x16e2284,
+ 0x16e7496,0x16f5473,0x16f5782,0x16f5812,0x184617a};
 inline bool CameraMatches(uintptr_t native,uintptr_t render,const uintptr_t* views){return native&&(native==render||native==views[0]||native==views[1]);}
 inline bool HudCaller(uintptr_t rva){for(auto c:callers)if(c==rva)return true;return false;}
 inline bool Center(const TrackedEye* eyes,TrackedEye& center){

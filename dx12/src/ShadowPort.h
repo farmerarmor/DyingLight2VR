@@ -5,7 +5,7 @@ namespace ShadowPort {
 template<class T>using Com=Microsoft::WRL::ComPtr<T>;
 inline std::atomic<bool> enabled{false};inline std::atomic<uint64_t> created{},captured{},applied{},missing{},failed{},waits{};
 inline std::mutex mutex;
-inline unsigned Index(uint64_t h){return (h==0xb248b0205e047a2bull||h==0x0678cfb133ec65d1ull)?0:(h==0x4ce5d78b6c06bdfbull||h==0x0e907ded7c1d61eeull)?1:(h==0xc1344be4b3f10694ull||h==0x4322e80586869a35ull)?2:3;}
+inline unsigned Index(uint64_t h){return (h==0xb248b0205e047a2bull||h==0x678cfb133ec65d1ull)?0:(h==0x4ce5d78b6c06bdfbull||h==0xe907ded7c1d61eeull)?1:(h==0xc1344be4b3f10694ull||h==0x4322e80586869a35ull)?2:3;}
 inline bool Target(uint64_t h){return Index(h)<3;}
 struct Pipeline {Com<ID3D12PipelineState> original,corrected;unsigned materialBytes{};uint64_t hash{};};
 inline std::unordered_map<ID3D12PipelineState*,Pipeline> pipelines;
@@ -44,7 +44,7 @@ inline void Begin(ID3D12CommandQueue* q,unsigned e,unsigned c,unsigned ep){if(e!
 inline void Present(){std::lock_guard guard(mutex);if(!pairActive||!queue||!fence)return;auto hr=queue->Signal(fence.Get(),++serial);if(SUCCEEDED(hr))slots[slotIndex].completion=serial;else{enabled=false;pairEnabled=false;++failed;} }
 // Read only upload-backed native constants, after material/vertex binding has
 // finished. Resource size, heap and GPU address are validated for every source.
-inline bool Constants(uint64_t gpu,unsigned bytes,void* output){if(!gpu)return false;auto arena=Read<uintptr_t>(Read<uintptr_t>(backend+0x164a48)+8);
+inline bool Constants(uint64_t gpu,unsigned bytes,void* output){if(!gpu)return false;auto arena=Read<uintptr_t>(Read<uintptr_t>(backend+0x165a48)+8);
  for(unsigned i=0;i<2;++i){auto allocation=Read<uintptr_t>(arena+i*40);auto base=Read<uint64_t>(allocation+0x40);auto cpu=Read<uintptr_t>(arena+i*40+8);if(!base||!cpu||gpu<base||gpu-base>64ull*1024*1024)continue;auto r=Read<ID3D12Resource*>(allocation+0x30);if(!r)continue;Com<ID3D12Resource> resource;if(FAILED(r->QueryInterface(IID_PPV_ARGS(&resource))))continue;auto d=resource->GetDesc();D3D12_HEAP_PROPERTIES hp{};D3D12_HEAP_FLAGS flags{};
  if(d.Dimension!=D3D12_RESOURCE_DIMENSION_BUFFER||gpu-base>d.Width||bytes>d.Width-(gpu-base)||r->GetGPUVirtualAddress()!=base||FAILED(r->GetHeapProperties(&hp,&flags))||hp.Type!=D3D12_HEAP_TYPE_UPLOAD)continue;
  SIZE_T got{};if(ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(cpu+(gpu-base)),output,bytes,&got)&&got==bytes)return true;

@@ -4,15 +4,15 @@
 namespace ShadowBindings {
 inline std::mutex mutex;inline std::unordered_map<void*,uint64_t> shaders;
 inline std::atomic<bool> armed{false};inline uint64_t seen[12]{};
-inline bool Target(uint64_t h){return h==0xb248b0205e047a2bull||h==0x4ce5d78b6c06bdfbull||h==0xc1344be4b3f10694ull||h==0x0678cfb133ec65d1ull||h==0x0e907ded7c1d61eeull||h==0x4322e80586869a35ull;}
+inline bool Target(uint64_t h){return h==0xb248b0205e047a2bull||h==0x4ce5d78b6c06bdfbull||h==0xc1344be4b3f10694ull||h==0x678cfb133ec65d1ull||h==0xe907ded7c1d61eeull||h==0x4322e80586869a35ull;}
 inline void Register(void* shader,uint64_t hash,unsigned stage){if(stage!=0)return;std::lock_guard guard(mutex);if(Target(hash))shaders[shader]=hash;else shaders.erase(shader);}
 inline void Arm(){std::lock_guard guard(mutex);memset(seen,0,sizeof(seen));armed=true;}
 // The native material uploader (83f11..83f41) resolves CB addresses through
 // this double-buffered arena. Validate actual resource ranges before any port
 // uses a GPU address as a copy source. This trace runs at most once per variant.
 inline void TraceConstants(uintptr_t state,unsigned eye,uint64_t hash){
- auto holder=Read<uintptr_t>(backend+0x164a48);auto arena=Read<uintptr_t>(holder+8);
- auto frame=Read<unsigned>(backend+0x1646f0);auto indexed=Read<unsigned char>(arena+0x50);
+ auto holder=Read<uintptr_t>(backend+0x165a48);auto arena=Read<uintptr_t>(holder+8);
+ auto frame=Read<unsigned>(backend+0x1656f0);auto indexed=Read<unsigned char>(arena+0x50);
  fprintf(logFile,"Shadow DX12 constants eye=%u hash=%016llx arena=%p frame=%u indexed=%u\n",eye,hash,reinterpret_cast<void*>(arena),frame,indexed);
  struct Constant {const char* name;unsigned offset,root,minimum;};
  for(auto c:{Constant{"pixelMaterial",0x3508,6,16},Constant{"vertexMaterial",0x3510,10,64},Constant{"camera_b2",0x3538,1,528}}){

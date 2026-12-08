@@ -4,7 +4,7 @@
 // The native screen-center reticle represents the untracked camera's aim.
 // Project that direction independently into each eye, preserving reticle size.
 // It is a direction indicator, not a new collision/ballistics raycast.
-inline bool MakeAimUiClip(const TrackedEye* eyes,unsigned index,const TrackingOrigin& origin,const float* ui,float* out){
+inline bool MakeAimUiClip(const TrackedEye* eyes,unsigned index,const TrackingOrigin& origin,const float* ui,float* out,const float* aim=nullptr){
  if(index>1||!origin.valid)return false;
  float norm=0;for(float v:origin.q){if(!std::isfinite(v))return false;norm+=v*v;}
  if(fabsf(norm-1)>0.01f)return false;
@@ -13,6 +13,12 @@ inline bool MakeAimUiClip(const TrackedEye* eyes,unsigned index,const TrackingOr
  float iq[4]{-origin.q[0],-origin.q[1],-origin.q[2],origin.q[3]},relative[4],rotation[9];
  MultiplyQ(iq,eyes[index].quaternion,relative);QMatrix(relative,rotation);
  float x=-rotation[6],y=-rotation[7],z=-rotation[8];
+ if(aim){
+  float n=0;for(unsigned a=0;a<3;++a){if(!std::isfinite(aim[a]))return false;n+=aim[a]*aim[a];}if(fabsf(n-1)>.01f)return false;
+  x=rotation[0]*aim[0]+rotation[3]*aim[1]+rotation[6]*aim[2];
+  y=rotation[1]*aim[0]+rotation[4]*aim[1]+rotation[7]*aim[2];
+  z=rotation[2]*aim[0]+rotation[5]*aim[1]+rotation[8]*aim[2];
+ }
  float t[4];for(int i=0;i<4;++i){float f=eyes[index].fov[i];if(!std::isfinite(f)||fabsf(f)>1.55f)return false;t[i]=tanf(f);}
  if(t[1]-t[0]<0.01f||t[2]-t[3]<0.01f)return false;
  for(int i=0;i<16;++i)if(!std::isfinite(ui[i]))return false;

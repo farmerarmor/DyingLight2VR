@@ -17,6 +17,8 @@ foreach ($entry in $baseline) {
 }
 $source = Join-Path $PSScriptRoot 'bin\winmm.dll'
 $expected = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+$package = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-manifest.json') -Raw | ConvertFrom-Json
+if ($package.version -ne '0.3.0' -or $package.files.'bin/winmm.dll' -ne $expected) { throw 'Release payload checksum mismatch; nothing installed.' }
 $destination = Join-Path $target 'winmm.dll'
 $receiptPath = Join-Path $target 'DL2VR-install.json'
 if (Test-Path -LiteralPath $destination) {
@@ -33,9 +35,9 @@ if (Test-Path -LiteralPath $destination) {
 }
 Copy-Item -LiteralPath $source -Destination $destination
 if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $expected) { throw 'Installed checksum mismatch.' }
-$ini = Join-Path $target 'DL2VR.ini'
-if (!(Test-Path -LiteralPath $ini)) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DL2VR.ini') -Destination $ini }
-@{destination=$destination;sha256=$expected;version='0.2.0';installedAt=(Get-Date).ToString('o')} |
+$ini = Join-Path $target 'DyingLight2VR.ini'
+if (!(Test-Path -LiteralPath $ini)) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DyingLight2VR.ini') -Destination $ini }
+@{destination=$destination;sha256=$expected;version='0.3.0';installedAt=(Get-Date).ToString('o')} |
     ConvertTo-Json | Set-Content -LiteralPath $receiptPath
 Write-Output 'DyingLight2VR DX12 installed. Select DirectX 12 in the game. Activate your OpenXR headset and run Launch-VR.cmd.'
 Write-Output "Settings: $ini"

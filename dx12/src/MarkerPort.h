@@ -1,7 +1,8 @@
 #pragma once
 #include "MarkerProjection.h"
+#include "HorizonTracking.h"
 namespace MarkerPort {
-struct Pose {TrackedEye center{};TrackingOrigin origin{};uintptr_t camera{},uiCameras[2]{};ULONGLONG time{};float base[12]{},left[12]{},right[12]{};bool valid{};};
+struct Pose {TrackedEye center{};TrackingOrigin origin{};uintptr_t camera{},uiCameras[2]{};ULONGLONG time{};float base[12]{},left[12]{},right[12]{};bool valid{},horizon{};};
 inline SRWLOCK poseLock=SRWLOCK_INIT;
 inline Pose pose;
 inline uintptr_t module{};
@@ -9,7 +10,7 @@ inline std::atomic<uint64_t> calls{},patched{},fallback{},poseRejected{},cameraR
 using ProjectFn=float*(*)(float*,const float*,void*,bool,bool*,bool);
 inline ProjectFn original;
 inline void Publish(const SceneState& st,const float* left){
- Pose next;next.camera=st.camera;next.time=GetTickCount64();next.origin=origin;
+ Pose next;next.camera=st.camera;next.time=GetTickCount64();next.origin=st.trackingOrigin;next.horizon=st.horizon;
  next.valid=MarkerProjection::Center(st.eyes,next.center);
  // GetViewCamera chooses level+1390/+13a0 by native thread context. The
  // tracked render camera is embedded at level+13b0, not either view pointer.
@@ -33,7 +34,8 @@ inline float* Project(float* out,const float* world,void* camera,bool clamp,bool
  // GUI updates normally precede scene rendering. If called during a tracked
  // render, do not apply the tracked pose a second time to that eye's camera.
  const float* base=(native==st.camera&&(Same(actual,st.left)||Same(actual,st.right)))?st.base:actual;
- if(!MakeTrackedCamera(base,projection,st.center,st.origin,head,unused)||
+ TrackingBasis tracking;
+ if(!MakeTrackingBasis(base,st.origin,st.horizon,tracking)||!MakeTrackedCamera(tracking.inverse,projection,st.center,tracking.origin,head,unused)||
     !MarkerProjection::Point(world,head,actual,projection,UiPort::aspect.load(),point)){
   ++mathRejected;++fallback;return original(out,world,camera,clamp,clipped,option);
  }
@@ -43,9 +45,9 @@ inline void Install(){
  module=reinterpret_cast<uintptr_t>(GetModuleHandleW(L"gamedll_ph_x64_rwdi.dll"));
  if(!module){fprintf(logFile,"HUD marker hook: game module absent\n");return;}
  constexpr unsigned char signature[]={0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x81,0xec,0xf0,0,0,0};
- if(memcmp(reinterpret_cast<void*>(module+0x1809c50),signature,sizeof(signature))){fprintf(logFile,"HUD marker signature mismatch; skipped\n");return;}
- for(auto rva:MarkerProjection::callers){auto call=reinterpret_cast<const unsigned char*>(module+rva-5);int d{};memcpy(&d,call+1,4);if(call[0]!=0xe8||rva+d!=0x1809c50){fprintf(logFile,"HUD marker caller mismatch; skipped\n");return;}}
- auto status=MH_CreateHook(reinterpret_cast<void*>(module+0x1809c50),reinterpret_cast<void*>(&Project),reinterpret_cast<void**>(&original));
+ if(memcmp(reinterpret_cast<void*>(module+0x1845d70),signature,sizeof(signature))){fprintf(logFile,"HUD marker signature mismatch; skipped\n");return;}
+ for(auto rva:MarkerProjection::callers){auto call=reinterpret_cast<const unsigned char*>(module+rva-5);int d{};memcpy(&d,call+1,4);if(call[0]!=0xe8||rva+d!=0x1845d70){fprintf(logFile,"HUD marker caller mismatch; skipped\n");return;}}
+ auto status=MH_CreateHook(reinterpret_cast<void*>(module+0x1845d70),reinterpret_cast<void*>(&Project),reinterpret_cast<void**>(&original));
  fprintf(logFile,"HUD marker head tracking hook=%d; center pose, native edge clamp; follows F1\n",status);
 }
 inline void Report(){fprintf(logFile,"HUD markers calls=%llu patched=%llu fallback=%llu poseRejected=%llu cameraRejected=%llu mathRejected=%llu\n",calls.load(),patched.load(),fallback.load(),poseRejected.load(),cameraRejected.load(),mathRejected.load());}

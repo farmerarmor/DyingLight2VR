@@ -21,8 +21,8 @@ int main(int argc,char**argv){
  HANDLE file=CreateFileA(argv[1],GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);if(file==INVALID_HANDLE_VALUE)return 2;
  HANDLE mapping=CreateFileMappingW(file,nullptr,PAGE_READONLY|SEC_IMAGE_NO_EXECUTE,0,0,nullptr);if(!mapping)return 3;
  auto image=reinterpret_cast<uintptr_t>(MapViewOfFile(mapping,FILE_MAP_READ,0,0,0));if(!image)return 4;
- if(!WaterDrawPort::FactorySignature(image+0x5ef10))return 5;
- auto code=VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);memcpy(code,reinterpret_cast<void*>(image+0x5ef10),256);
+ if(!WaterDrawPort::FactorySignature(image+0x5f1d0))return 5;
+ auto code=VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);memcpy(code,reinterpret_cast<void*>(image+0x5f1d0),256);
  if(MH_Initialize()!=MH_OK)return 6;
  void* original{};if(MH_CreateHook(code,reinterpret_cast<void*>(&Dummy),&original)!=MH_OK)return 7;
  if(MH_EnableHook(code)!=MH_OK||MH_DisableHook(code)!=MH_OK||MH_RemoveHook(code)!=MH_OK)return 8;

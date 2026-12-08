@@ -3,7 +3,7 @@
 #include <cstring>
 #include <cstddef>
 namespace TemporalHistory {
-inline constexpr uintptr_t writerReturns[]={0x11161b6,0x11161e4,0x1116243,0x11162ad,0x111632d,0x11163a3,0x111640d};
+inline constexpr uintptr_t writerReturns[]={0x1127bc6,0x1127bf4,0x1127c53,0x1127cbd,0x1127d3d,0x1127db3,0x1127e1d};
 inline unsigned WriterMask(uintptr_t returnRva) {
     for(unsigned i=0;i<7;++i)if(returnRva==writerReturns[i])return 1u<<i;
     return 0;

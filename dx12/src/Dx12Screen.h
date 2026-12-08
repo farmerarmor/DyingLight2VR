@@ -10,6 +10,8 @@
 #define XR_USE_GRAPHICS_API_D3D12
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
+#include "XrControllers.h"
+#include "Dx12ModPanel.h"
 inline DXGI_FORMAT HeadsetColorFormat(DXGI_FORMAT source){
  switch(source){case DXGI_FORMAT_R8G8B8A8_UNORM:return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
  case DXGI_FORMAT_B8G8R8A8_UNORM:return DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
@@ -38,7 +40,8 @@ class Dx12Screen {
  bool mapPanel{},panelAnchored{};XrPosef panelPose{};
  XrSpace local{};bool pending{};XrFrameState tracked{XR_TYPE_FRAME_STATE};XrView views[2]{{XR_TYPE_VIEW},{XR_TYPE_VIEW}};
  XrInstance instance{};XrSession session{};XrSpace space{};XrSwapchain chains[2]{};
- std::vector<XrSwapchainImageD3D12KHR> images[2];bool running{},poisoned{};
+ std::vector<XrSwapchainImageD3D12KHR> images[2];bool running{},poisoned{},focused{};
+ XrControllers controllers;Dx12ModPanel settingsPanel;
  static void H(HRESULT h){if(FAILED(h))throw h;}
  static void X(XrResult r){if(XR_FAILED(r))throw HRESULT(0xA0010000|(-r&0xffff));}
  void Barrier(ID3D12Resource* r,D3D12_RESOURCE_STATES a,D3D12_RESOURCE_STATES b){D3D12_RESOURCE_BARRIER v{};v.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;v.Transition={r,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,a,b};list->ResourceBarrier(1,&v);}
@@ -63,10 +66,19 @@ class Dx12Screen {
   uint32_t n{};X(xrEnumerateSwapchainFormats(session,0,&n,nullptr));std::vector<int64_t> formats(n);X(xrEnumerateSwapchainFormats(session,n,&n,formats.data()));auto xrFormat=HeadsetColorFormat(format);bool match=false;for(auto f:formats)match|=f==xrFormat;if(!match)throw HRESULT(DXGI_ERROR_UNSUPPORTED);
   XrReferenceSpaceCreateInfo rs{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};rs.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_VIEW;rs.poseInReferenceSpace.orientation.w=1;X(xrCreateReferenceSpace(session,&rs,&space));
   rs.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_LOCAL;X(xrCreateReferenceSpace(session,&rs,&local));
+  controllers.Init(instance,session);
   for(int eye=0;eye<2;++eye){XrSwapchainCreateInfo sw{XR_TYPE_SWAPCHAIN_CREATE_INFO};sw.usageFlags=XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT|XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT|XR_SWAPCHAIN_USAGE_SAMPLED_BIT;sw.format=xrFormat;sw.sampleCount=1;sw.width=width;sw.height=height;sw.faceCount=sw.arraySize=sw.mipCount=1;X(xrCreateSwapchain(session,&sw,&chains[eye]));X(xrEnumerateSwapchainImages(chains[eye],0,&n,nullptr));images[eye].resize(n,{XR_TYPE_SWAPCHAIN_IMAGE_D3D12_KHR});X(xrEnumerateSwapchainImages(chains[eye],n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(images[eye].data())));}
  }
  void Events(){
-  XrEventDataBuffer e{XR_TYPE_EVENT_DATA_BUFFER};while(xrPollEvent(instance,&e)==XR_SUCCESS){if(e.type==XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED){auto state=reinterpret_cast<XrEventDataSessionStateChanged*>(&e)->state;if(state==XR_SESSION_STATE_READY){XrSessionBeginInfo b{XR_TYPE_SESSION_BEGIN_INFO};b.primaryViewConfigurationType=XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;X(xrBeginSession(session,&b));running=true;}if(state==XR_SESSION_STATE_STOPPING){Cancel();running=false;X(xrEndSession(session));}if(state==XR_SESSION_STATE_EXITING||state==XR_SESSION_STATE_LOSS_PENDING)throw HRESULT(E_ABORT);}e={XR_TYPE_EVENT_DATA_BUFFER};}
+  XrEventDataBuffer e{XR_TYPE_EVENT_DATA_BUFFER};while(xrPollEvent(instance,&e)==XR_SUCCESS){if(e.type==XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED){auto state=reinterpret_cast<XrEventDataSessionStateChanged*>(&e)->state;focused=state==XR_SESSION_STATE_FOCUSED;if(!focused)controllers.Invalidate();if(state==XR_SESSION_STATE_READY){XrSessionBeginInfo b{XR_TYPE_SESSION_BEGIN_INFO};b.primaryViewConfigurationType=XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;X(xrBeginSession(session,&b));running=true;}if(state==XR_SESSION_STATE_STOPPING){Cancel();running=false;X(xrEndSession(session));}if(state==XR_SESSION_STATE_EXITING||state==XR_SESSION_STATE_LOSS_PENDING)throw HRESULT(E_ABORT);}e={XR_TYPE_EVENT_DATA_BUFFER};}
+ }
+ void UploadSettings(ID3D12Resource* destination,const uint32_t* pixels){
+  constexpr UINT pitch=(ModMenu::Width*4+255)&~255u;
+  D3D12_RESOURCE_DESC buffer{};buffer.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;buffer.Width=uint64_t(pitch)*ModMenu::Height;buffer.Height=1;buffer.DepthOrArraySize=buffer.MipLevels=1;buffer.SampleDesc.Count=1;buffer.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_UPLOAD;Com<ID3D12Resource> upload;H(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&buffer,D3D12_RESOURCE_STATE_GENERIC_READ,nullptr,IID_PPV_ARGS(&upload)));
+  void* cpu{};D3D12_RANGE empty{};H(upload->Map(0,&empty,&cpu));for(unsigned y=0;y<ModMenu::Height;++y)memcpy(static_cast<unsigned char*>(cpu)+size_t(y)*pitch,pixels+size_t(y)*ModMenu::Width,ModMenu::Width*4);upload->Unmap(0,nullptr);
+  Begin();Retain(upload.Get());Retain(destination);Barrier(destination,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_COPY_DEST);
+  D3D12_TEXTURE_COPY_LOCATION from{};from.pResource=upload.Get();from.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;from.PlacedFootprint.Footprint={destination->GetDesc().Format,ModMenu::Width,ModMenu::Height,1,pitch};D3D12_TEXTURE_COPY_LOCATION to{};to.pResource=destination;to.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;list->CopyTextureRegion(&to,0,0,0,&from,nullptr);Barrier(destination,D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_RENDER_TARGET);Execute();
  }
  void Submit(){
   if(!instance)InitXr();
@@ -75,7 +87,7 @@ class Dx12Screen {
   else{Events();if(!running)return;XrFrameWaitInfo wait{XR_TYPE_FRAME_WAIT_INFO};X(xrWaitFrame(session,&wait,&frame));XrFrameBeginInfo begin{XR_TYPE_FRAME_BEGIN_INFO};X(xrBeginFrame(session,&begin));}
   XrCompositionLayerProjectionView pv[2]{{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
   XrCompositionLayerProjection projection{XR_TYPE_COMPOSITION_LAYER_PROJECTION};projection.space=local;projection.viewCount=2;projection.views=pv;
-  XrCompositionLayerQuad quads[2]{{XR_TYPE_COMPOSITION_LAYER_QUAD},{XR_TYPE_COMPOSITION_LAYER_QUAD}};const XrCompositionLayerBaseHeader* layers[2]{};
+  XrCompositionLayerQuad quads[2]{{XR_TYPE_COMPOSITION_LAYER_QUAD},{XR_TYPE_COMPOSITION_LAYER_QUAD}};const XrCompositionLayerBaseHeader* layers[3]{};
   try{if(frame.shouldRender)for(int eye=0;eye<2;++eye){uint32_t index;XrSwapchainImageAcquireInfo ac{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};X(xrAcquireSwapchainImage(chains[eye],&ac,&index));XrSwapchainImageWaitInfo iw{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};iw.timeout=XR_INFINITE_DURATION;X(xrWaitSwapchainImage(chains[eye],&iw));auto dest=images[eye][index].texture;Begin();Retain(dest);Retain(eyes[eye].Get());Barrier(eyes[eye].Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COPY_SOURCE);Barrier(dest,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_COPY_DEST);list->CopyResource(dest,eyes[eye].Get());Barrier(dest,D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_RENDER_TARGET);Barrier(eyes[eye].Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COMMON);Execute();XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};X(xrReleaseSwapchainImage(chains[eye],&release));auto& q=quads[eye];q.space=space;q.eyeVisibility=eye?XR_EYE_VISIBILITY_RIGHT:XR_EYE_VISIBILITY_LEFT;q.subImage.swapchain=chains[eye];q.subImage.imageRect.extent={int32_t(width),int32_t(height)};q.pose.orientation.w=1;q.pose.position.z=-2;q.size={3.f,3.f*height/width};
  if(mapPanel){
   if(!panelAnchored&&hasFrame){
@@ -85,25 +97,30 @@ class Dx12Screen {
  }
  layers[eye]=reinterpret_cast<XrCompositionLayerBaseHeader*>(&q);pv[eye].pose=views[eye].pose;pv[eye].fov=views[eye].fov;pv[eye].subImage=q.subImage;}}
   catch(...){XrFrameEndInfo end{XR_TYPE_FRAME_END_INFO};end.displayTime=frame.predictedDisplayTime;end.environmentBlendMode=XR_ENVIRONMENT_BLEND_MODE_OPAQUE;xrEndFrame(session,&end);throw;}
-  XrFrameEndInfo end{XR_TYPE_FRAME_END_INFO};end.displayTime=frame.predictedDisplayTime;end.environmentBlendMode=XR_ENVIRONMENT_BLEND_MODE_OPAQUE;if(immersive)layers[0]=reinterpret_cast<XrCompositionLayerBaseHeader*>(&projection);end.layerCount=frame.shouldRender?(immersive?1:2):0;end.layers=layers;X(xrEndFrame(session,&end));
+  uint32_t layerCount=frame.shouldRender?(immersive?1:2):0;if(immersive)layers[0]=reinterpret_cast<XrCompositionLayerBaseHeader*>(&projection);XrCompositionLayerQuad settingsQuad{XR_TYPE_COMPOSITION_LAYER_QUAD};
+  if(frame.shouldRender&&settingsPanel.Copy(session,local,space,views,hasFrame,[&](ID3D12Resource* target,const uint32_t* pixels){UploadSettings(target,pixels);},settingsQuad))layers[layerCount++]=reinterpret_cast<XrCompositionLayerBaseHeader*>(&settingsQuad);
+  XrFrameEndInfo end{XR_TYPE_FRAME_END_INFO};end.displayTime=frame.predictedDisplayTime;end.environmentBlendMode=XR_ENVIRONMENT_BLEND_MODE_OPAQUE;end.layerCount=layerCount;end.layers=layers;X(xrEndFrame(session,&end));
  }
 public:
+ XrControllers::Status ControllerStatus()const{return controllers.GetStatus();}
  void SetMapPanel(bool enabled){if(!enabled)panelAnchored=false;mapPanel=enabled;}
  void SetAsync(bool enabled){requestedAsync=enabled;}
- template<class Log> void Report(Log log){LARGE_INTEGER f;QueryPerformanceFrequency(&f);log("DX12 copies requestedAsync=%u submits=%llu forcedWaits=%llu reuseWaits=%llu waitMs=%.3f",requestedAsync.load(),submissions.load(),forcedWaits.load(),reuseWaits.load(),waitTicks.load()*1000./f.QuadPart);}
+ template<class Log> void Report(Log log){LARGE_INTEGER f;QueryPerformanceFrequency(&f);log("DX12 copies requestedAsync=%u submits=%llu forcedWaits=%llu reuseWaits=%llu waitMs=%.3f",requestedAsync.load(),submissions.load(),forcedWaits.load(),reuseWaits.load(),waitTicks.load()*1000./f.QuadPart);log("Mod panel visible=%u frames=%llu uploads=%llu failures=%llu",ModMenu::visible.load(),settingsPanel.frames.load(),settingsPanel.uploads.load(),settingsPanel.failures.load());}
  bool BeginTracking(TrackedEye* eyesOut){
   if(!instance||poisoned||pending)return false;
   try{Events();if(!running)return false;XrFrameWaitInfo wait{XR_TYPE_FRAME_WAIT_INFO};X(xrWaitFrame(session,&wait,&tracked));XrFrameBeginInfo begin{XR_TYPE_FRAME_BEGIN_INFO};X(xrBeginFrame(session,&begin));pending=true;
   XrViewLocateInfo locate{XR_TYPE_VIEW_LOCATE_INFO};locate.viewConfigurationType=XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;locate.displayTime=tracked.predictedDisplayTime;locate.space=local;XrViewState state{XR_TYPE_VIEW_STATE};uint32_t n{};X(xrLocateViews(session,&locate,&state,2,&n,views));
   auto flags=XR_VIEW_STATE_ORIENTATION_VALID_BIT|XR_VIEW_STATE_POSITION_VALID_BIT;if(!tracked.shouldRender||n!=2||(state.viewStateFlags&flags)!=flags){Cancel();return false;}
+  controllers.Sample(local,tracked.predictedDisplayTime,focused);
   for(unsigned i=0;i<2;++i){auto& v=views[i];auto& o=eyesOut[i];o.quaternion[0]=v.pose.orientation.x;o.quaternion[1]=v.pose.orientation.y;o.quaternion[2]=v.pose.orientation.z;o.quaternion[3]=v.pose.orientation.w;o.position[0]=v.pose.position.x;o.position[1]=v.pose.position.y;o.position[2]=v.pose.position.z;o.fov[0]=v.fov.angleLeft;o.fov[1]=v.fov.angleRight;o.fov[2]=v.fov.angleUp;o.fov[3]=v.fov.angleDown;}return true;
   }catch(HRESULT){Cancel();poisoned=true;return false;}
  }
- void Cancel(){first=false;if(pending&&session){XrFrameEndInfo end{XR_TYPE_FRAME_END_INFO};end.displayTime=tracked.predictedDisplayTime;end.environmentBlendMode=XR_ENVIRONMENT_BLEND_MODE_OPAQUE;xrEndFrame(session,&end);}pending=false;}
+ void Cancel(){controllers.Invalidate();first=false;if(pending&&session){XrFrameEndInfo end{XR_TYPE_FRAME_END_INFO};end.displayTime=tracked.predictedDisplayTime;end.environmentBlendMode=XR_ENVIRONMENT_BLEND_MODE_OPAQUE;xrEndFrame(session,&end);}pending=false;}
  void Stop(){
  Cancel();
  // Never release resources which may still be used by a timed-out queue.
  if(fence){try{Wait(signal,false);}catch(HRESULT){poisoned=true;return;}}
+ settingsPanel.Stop();controllers.Destroy();focused=false;
  if(local){xrDestroySpace(local);local=XR_NULL_HANDLE;}
  if(space){xrDestroySpace(space);space=XR_NULL_HANDLE;}
  for(unsigned i=0;i<2;++i){if(chains[i])xrDestroySwapchain(chains[i]);chains[i]=XR_NULL_HANDLE;images[i].clear();}

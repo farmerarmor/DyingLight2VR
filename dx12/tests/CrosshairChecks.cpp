@@ -12,6 +12,9 @@ static void Near(float a,float b){Check(fabsf(a-b)<.0001f,"aim projection mismat
 static void Noop(void*){}
 static bool Component(void*){return true;}
 static void Ptr(unsigned char* p,unsigned offset,uintptr_t value){memcpy(p+offset,&value,sizeof(value));}
+static unsigned observedKind{};static uintptr_t observedContext{},observedElement{};
+static unsigned ClassifyContext(uintptr_t vt){return vt==0x4567?2:vt==0x6789?4:0;}
+static void ObserveContext(void*,uintptr_t element,uintptr_t context,unsigned kind){observedElement=element;observedContext=context;observedKind=kind;}
 int main(){
  TrackingOrigin origin;origin.valid=true;origin.q[1]=sinf(.3f);origin.q[3]=cosf(.3f);
  TrackedEye eyes[2]{};
@@ -46,5 +49,10 @@ int main(){
  CrosshairUi::Update(renderer);Check(CrosshairUi::IsReticle(renderer),"inherited crosshair context tagged");
  context=0x4321;CrosshairUi::Update(renderer);Check(!CrosshairUi::IsReticle(renderer),"rebound renderer untagged");
  context=0x1234;CrosshairUi::Update(renderer);CrosshairUi::Destroy(renderer);Check(!CrosshairUi::IsReticle(renderer),"destroyed renderer removed");
+ CrosshairUi::contextClassifier=&ClassifyContext;CrosshairUi::contextObserver=&ObserveContext;
+ context=0x4567;CrosshairUi::Update(renderer);Check(observedKind==2&&observedContext==reinterpret_cast<uintptr_t>(&context)&&observedElement==reinterpret_cast<uintptr_t>(child),"menu context observer preserves native owner");Check(!CrosshairUi::IsReticle(renderer),"menu is not a reticle");
+ context=0x6789;CrosshairUi::Update(renderer);Check(observedKind==4,"tutorial data context observed through parent");
+ context=0x1234;CrosshairUi::Update(renderer);Check(CrosshairUi::IsReticle(renderer)&&observedKind==1,"reticle classification preserved");
+ CrosshairUi::Destroy(renderer);Check(observedKind==0&&observedElement==0&&observedContext==0,"observer cleanup before native destruction");
  puts("Crosshair projection and renderer lifecycle checks passed");
 }

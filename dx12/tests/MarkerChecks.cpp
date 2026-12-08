@@ -34,9 +34,9 @@ int main(){
    Near(ndcx*ux*.6f,expected[0]/-expected[2]);Near(ndcy*uy*.3375f,expected[1]/-expected[2]);Near(actual[2],expected[2]);
   }
  }
- Check(MarkerProjection::HudCaller(0x16b30c3),"HUD marker caller");
- Check(MarkerProjection::HudCaller(0x180a05a),"HUD edge wrapper");
- Check(!MarkerProjection::HudCaller(0x18587a8),"non-HUD caller excluded");
+ Check(MarkerProjection::HudCaller(0x16f5473),"HUD marker caller");
+ Check(MarkerProjection::HudCaller(0x184617a),"HUD edge wrapper");
+ Check(!MarkerProjection::HudCaller(0x1891fc8),"non-HUD caller excluded");
  float world[3]{0,0,-10},point[3];projection[0]=0;
  Check(!MarkerProjection::Point(world,camera,camera,projection,1,point),"invalid projection rejected");projection[0]=1;
  world[0]=std::numeric_limits<float>::quiet_NaN();

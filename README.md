@@ -1,72 +1,69 @@
 # DyingLight2VR
 
-An experimental Windows x64 OpenXR VR mod for **Dying Light 2 Stay Human**. Version **0.2.0** uses the game's **DirectX 12** renderer.
+An experimental Windows x64 OpenXR VR mod for **Dying Light 2 Stay Human**, using its **DirectX 12** renderer. **0.3.0 adds motion controllers, physical melee, tracked arms and in-game settings/calibration** to the native same-frame stereo release.
 
-- Native same-frame stereo: both eyes render the same simulation frame, with no alternate-eye rendering (AER).
-- Headset tracking, headset field of view and recommended eye resolution; DLSS remains available.
-- Automatic VR startup and recovery across loading and menu transitions.
-- Inventory, crafting, skills, map and the other shared player submenus appear on a fixed panel in front of you, so you can look around them. The panel stays anchored when switching tabs.
-- Gameplay quest/POI markers respond to head movement. The crosshair follows native mouse/controller weapon aim instead of the headset.
-- Stereo UI, corrected headset colors, water/reflection histories, culling and flashlight-shadow corrections.
-- Asynchronous GPU copies and allocator reuse retain the tested performance improvements.
-
-Mouse/keyboard and ordinary gamepads are supported. Motion controls are not implemented.
+- Both eyes render the same simulation frame, with no alternate-eye rendering (AER).
+- Tracked weapon meshes, muzzle/projectile origins, firing direction and reticles share one pose. Bows use the left hand; guns and ordinary melee use the right, with support grips where available.
+- Physical blade contacts with enemies/parts, damageable objects and world feedback, velocity-scaled native damage and posture-based native blocking.
+- Visible arms/hands IK, coupled hidden-body mode, independent hand fitting and saved per-model primary/support weapon-grip fitting.
+- Xbox-style buttons, B + left-stick D-pad, menu tap/hold, horizontal turning and right-stick up/down jump/crouch.
+- Left-hand accessory aiming, grip-release throwing and tracked grapple launch/rope endpoints.
+- In-game settings and optional F3 horizon lock, retaining full physical headset tracking.
+- Existing same-frame stereo, recommended resolution/FOV, menu panels, UI/markers/weapon reticles, effects corrections and asynchronous-copy performance work are retained.
 
 ## Download and install
 
-Download **DyingLight2VR-0.2.0-DX12.zip** from [Releases](https://github.com/farmerarmor/DyingLight2VR/releases/tag/v0.2.0), then extract it into a permanent folder. The automatically generated source ZIP does not contain the compiled mod.
+Download **DyingLight2VR-0.3.0-DX12.zip** from [the 0.3.0 release](https://github.com/farmerarmor/DyingLight2VR/releases/tag/v0.3.0) and extract it into a permanent folder. Automatic source archives do not include the compiled mod.
 
-1. Select **DirectX 12** in the game, then close it. The release does not change your renderer selection.
-2. Run **Install-VR.cmd**. It detects the Steam install or asks for the game folder. It checks the exact supported binaries in `baseline.json` before installing.
-3. Activate your headset's OpenXR runtime. Quest Link/Oculus OpenXR was used for headset testing.
-4. Run **Launch-VR.cmd**. It sets the output resolution to the headset recommendation, preserves DLSS/upscaling and other graphics preferences, and launches the Steam game. It saves a video-settings backup under `diagnostics`.
+1. Select **DirectX 12** in the game and close it. The release does not change renderer selection.
+2. Run **Install-VR.cmd**. It finds Steam or asks for the game folder, checks `baseline.json`, and installs the DLL. This release targets **Steam build 26889205**; game updates may need a new mod build.
+3. Activate your headset's OpenXR runtime. Quest Link/Oculus was used for headset testing.
+4. Run **Launch-VR.cmd**. It uses the runtime's recommended resolution, preserves DLSS/upscaling and other graphics preferences, and starts the Steam game. Video-settings backups go under `diagnostics`.
+5. Fresh installs start motion mode ON with tracked arms. **F3** toggles motion mode. Open settings with **hold right B + click left stick**, or **Ctrl+F7**, then release controls before navigating.
 
-Requires Windows x64 and the Microsoft Visual C++ 2015-2022 x64 runtime. Steam app ID: 534380. A game update may require a new mod build. This is a community mod, not an official Techland release.
+Requires Windows x64 and the Microsoft Visual C++ 2015–2022 x64 runtime. Steam app ID: 534380. This is a community mod, not an official Techland release.
 
-The installer can replace an earlier managed release and preserves your INI. If it finds an unrelated `winmm.dll` or a DLL that does not match its installation receipt, it stops without overwriting it. Remove that mod through its own installer first.
+**Existing `DyingLight2VR.ini`, including hand and weapon calibration, is preserved.** The template is copied only when absent. Legacy `DL2VR.ini` is left intact. Managed updates back up the replaced DLL/receipt. An unrelated or modified installed DLL is not overwritten.
 
-## Controls
+## Controls and calibration
 
-| Key | Function and startup state |
-| --- | --- |
-| F6 | Recenter headset tracking |
-| F7 | Toggle VR; starts ON and automatically resumes through transitions |
-| F9 | Toggle shared flashlight-shadow correction; starts OFF |
-| Insert | Toggle water/reflection texture histories; starts ON |
-| F1 | Toggle UI, gameplay-marker and weapon-aim crosshair correction; starts ON |
-| F2 | Toggle culling correction; starts ON |
-| F5 | Toggle auxiliary camera correction; starts OFF |
-| F10 | Hide/show GUI |
-| F12 | Cycle temporal histories: full correction (default) → off → DLSS only → full correction |
-| F8 | Save shader inventory and a bounded flashlight diagnostic to the mod log |
+See **[CONTROLS.md](CONTROLS.md)** for complete bindings and calibration.
 
-For flashlight shadows, enable **F9**. Other comparison keys can reintroduce known visual problems. The performance improvements remain enabled independently of Insert.
+- Left stick moves; right-stick left/right turns and up/down jumps/crouches. Hold B with left-stick directions for D-pad.
+- Left menu tap opens the player menu; hold it for one second for pause. **F6** recenters and **F7** toggles VR.
+- **Motion & player body → Lock view to horizon** starts ON and is optional. It removes game-camera pitch/roll only in F3 mode; physical head movement and horizontal turning remain tracked.
+- Fit your real hands first, then calibrate each weapon grip. Hand calibration freezes the virtual hand; weapon calibration freezes the weapon while hands stay live. Hold a chosen button, reposition, then release that same button to save.
+- **Free two-handed melee grips** is optional and starts OFF in the template. Saved grip fitting works with it OFF.
 
-DX11-only controls such as F3/F4/F11 and End/Page Up/Page Down/Delete/Home shader hunting are not active in this DX12 build. The legacy `LockVerticalLook` and `DisableTemporalFilter` INI settings are not read by this DX12 build; an existing INI is preserved for switching back to DX11.
+The settings panel leaves the world running. Use the game's pause menu first when desired. Release controls after menu/mode/focus changes to rearm gameplay input.
 
 ## Status and limitations
 
-The shipped DLL was confirmed in-headset, including the fixed submenu panels and weapon-aim crosshair. The crosshair indicates the native aiming direction; it is not a new collision-distance or ballistic-impact predictor. Gameplay remains stereo; the shared player menus intentionally use a flat, anchored panel.
+The shipped DLL is the in-headset-tested development build, including the accepted optional horizon lock. Weapon/hand fitting remains experimental and may need calibration per model; the latest grip calibration was accepted as good enough for now. Paired-claw/accessory-specific calibration and dynamic grapple-entity anchors are not included. Native blocking is driven by weapon posture rather than a fully simulated weapon collision system. The reticle indicates weapon direction, not a ballistic-impact prediction.
 
-Some lamp shadows, tooltip blur/progress indicators, ground-detail artifacts and temporal effects remain imperfect. Other headsets/runtimes have not been validated. OpenXR Toolkit caused startup freezes and menu-transition crashes during testing; leave it disabled. The native-AA work from later experimental branches is not included in this tested performance baseline.
+Quest Link/Oculus was tested; other headsets/runtimes have not been validated. Some lighting, ground-detail and temporal effects remain imperfect. Leave OpenXR Toolkit disabled: it caused startup/menu-transition failures during earlier testing. Shared player menus intentionally use an anchored flat panel while gameplay remains stereo.
 
-## Update, remove or return to DX11
+## Update, remove or roll back
 
-Close the game before updating or removing the mod. Run the new release's installer to update a managed installation. Run **Uninstall-VR.cmd** to remove the installed DLL after verifying its receipt; your INI and game settings remain.
+Close the game before installing/removing the mod. Run the new installer to update a managed installation, or **Uninstall-VR.cmd** to remove its verified DLL/receipt. Settings and calibration remain.
 
-The earlier **[0.1.0 DX11 release](https://github.com/farmerarmor/DyingLight2VR/releases/tag/v0.1.0)** remains available. To return to it, uninstall 0.2.0, select DirectX 11, close the game and install the old release. [DX11 documentation](README-DX11.md) describes that version only; use its release package, not the current DX12 installer.
+The previous **[0.2.0 DX12](https://github.com/farmerarmor/DyingLight2VR/releases/tag/v0.2.0)** and **[0.1.0 DX11](https://github.com/farmerarmor/DyingLight2VR/releases/tag/v0.1.0)** releases retain their original assets. Each requires its own supported game binaries; an older mod is not a workaround for an unsupported game update. For DX11 use [its documentation](README-DX11.md) and its own package.
 
-## Build
+## Build and checks
 
-Use Visual Studio 2022 with Desktop development with C++, the Windows SDK and CMake:
+Use Visual Studio 2022 with Desktop development with C++, the Windows SDK, CMake and Python 3 for checks/packaging:
 
 ```powershell
 cmake -S dx12 -B build-dx12 -A x64
 cmake --build build-dx12 --config Release
+python tools/test_dx12.py --build build-dx12/Release
+# Optional native contract/ABI tests reading your own game files:
+python tools/test_dx12.py --build build-dx12/Release --game-bin "<game>/ph/work/bin/x64"
+python tools/package.py --mod dx12/bin/winmm.dll --helper build-dx12/Release/XrRuntimeChecks.exe
 ```
 
-The mod is `dx12/bin/winmm.dll`. The launcher helper is `build-dx12/Release/XrRuntimeChecks.exe`; place both in the release package's `bin` directory. The helper queries the runtime's eye resolution using the existing D3D11 OpenXR extension; the mod itself renders and submits through D3D12.
+The launcher helper queries runtime eye resolution with the existing D3D11 OpenXR extension; the mod renders/submits through D3D12. `dx12/src` matches the tested runtime source. The root CMake project/`src`/`tests` retain legacy DX11. Shared dependencies and licenses are in `vendor`.
 
-`dx12/src` is the exact source of the headset-tested DX12 build. The repository-root CMake project, `src` and `tests` retain the earlier DX11 implementation. Shared dependencies are in `vendor`, with their licenses. No game binaries, captured shaders, logs or private captures are included.
+Checks cover horizon/head/controller/reticle geometry, settings/save behavior, calibration, grips, IK, input, rendering and native contracts. Native fixtures map game files as data without executing game code. Some older diagnostic GPU executables require locally captured shaders or a headset and are separate from the standard test runner. Checks complement headset validation.
 
-DX12 checks are standalone executables in the build directory. Crosshair, marker, map-panel, tracking, UI and temporal checks cover coordinate transforms and state handling. GPU checks exercise resource copying and shader patching; some require a runtime/headset or locally captured original shaders. Tests do not replace headset validation.
+Release payloads use an explicit allowlist and checksums. No game binaries, captured shaders, logs, private captures or personal calibration are published.

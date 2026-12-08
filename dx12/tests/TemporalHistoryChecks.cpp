@@ -34,7 +34,7 @@ int main(){
     CHECK(writes.Store(99,0,1,2,native));CHECK(previous[0]==10 && second[0]==20 && native[0]==20);
     CHECK(!writes.Store(99,0,1,0,native));CHECK(!writes.Store(99,0,1,1,nullptr));
     CHECK(!TemporalHistory::WriterMask(0x1148184));
-    unsigned mask=0;for(auto address:{0x11161b6u,0x11161e4u,0x1116243u,0x11162adu,0x111632du,0x11163a3u,0x111640du})mask|=TemporalHistory::WriterMask(address);
+    unsigned mask=0;for(auto address:{0x1127bc6u,0x1127bf4u,0x1127c53u,0x1127cbdu,0x1127d3du,0x1127db3u,0x1127e1du})mask|=TemporalHistory::WriterMask(address);
     CHECK(mask==127);
     for(unsigned id:{0u,1u,777u}) {
         auto l=TemporalHistory::Viewport(id,1),r=TemporalHistory::Viewport(id,2);

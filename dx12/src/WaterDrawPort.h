@@ -24,7 +24,8 @@ inline void Bound(void* state,void* descriptor,void* packet){
  auto n=shaderCount.load(std::memory_order_acquire);for(unsigned i=0;i<n;++i)if(shaders[i].object.load(std::memory_order_relaxed)==object){hash=shaders[i].hash.load(std::memory_order_relaxed);break;}
  b->state.store(native,std::memory_order_relaxed);b->hash.store(hash,std::memory_order_release);
 }
-inline void Before(ID3D12GraphicsCommandList* list){auto b=Find(list);if(!b)return;auto hash=b->hash.load(std::memory_order_acquire);if(!hash)return;++targetDraws;WaterHistory::Before(list,b->state.load(std::memory_order_relaxed),hash);}
+using DrawObserver=void(*)(uintptr_t);inline std::atomic<DrawObserver> drawObserver{};
+inline void Before(ID3D12GraphicsCommandList* list){auto b=Find(list);if(!b)return;if(auto observer=drawObserver.load(std::memory_order_relaxed))observer(b->state.load(std::memory_order_relaxed));auto hash=b->hash.load(std::memory_order_acquire);if(!hash)return;++targetDraws;WaterHistory::Before(list,b->state.load(std::memory_order_relaxed),hash);}
 inline void ClearBinding(ID3D12GraphicsCommandList* list){if(auto b=Find(list))b->hash=0;}
 using DrawFn=void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*,UINT,UINT,UINT,UINT);inline DrawFn drawOriginal;
 using IndexedFn=void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*,UINT,UINT,UINT,INT,UINT);inline IndexedFn indexedOriginal;
@@ -57,8 +58,8 @@ inline bool Install(ID3D12Device* device,ID3D12CommandQueue* queue){if(installed
  Hook water[]={{vt[10],reinterpret_cast<void*>(&Reset),reinterpret_cast<void**>(&resetOriginal)},{vt[11],reinterpret_cast<void*>(&Clear),reinterpret_cast<void**>(&clearOriginal)},{vt[12],reinterpret_cast<void*>(&Draw),reinterpret_cast<void**>(&drawOriginal)},{vt[13],reinterpret_cast<void*>(&Indexed),reinterpret_cast<void**>(&indexedOriginal)},{vt[26],reinterpret_cast<void*>(&WaterHistory::Barriers),reinterpret_cast<void**>(&WaterHistory::barrierOriginal)},{qvt[10],reinterpret_cast<void*>(&WaterHistory::Execute),reinterpret_cast<void**>(&WaterHistory::executeOriginal)}};
  if(!HookGroup("Water",water))return false;
  installed=true;fprintf(logFile,"Water/reflection hooks installed independently\n");
- if(!FactorySignature(backend+0x5ef10)){fprintf(logFile,"Shadow factory signature mismatch; water remains active\n");return true;}
- Hook shadows[]={{vt[25],reinterpret_cast<void*>(&Pipeline),reinterpret_cast<void**>(&pipelineOriginal)},{dvt[10],reinterpret_cast<void*>(&ShadowPort::Create),reinterpret_cast<void**>(&ShadowPort::createOriginal)},{reinterpret_cast<void*>(backend+0x5ef10),reinterpret_cast<void*>(&ShadowPort::Factory),reinterpret_cast<void**>(&ShadowPort::factoryOriginal)}};
+ if(!FactorySignature(backend+0x5f1d0)){fprintf(logFile,"Shadow factory signature mismatch; water remains active\n");return true;}
+ Hook shadows[]={{vt[25],reinterpret_cast<void*>(&Pipeline),reinterpret_cast<void**>(&pipelineOriginal)},{dvt[10],reinterpret_cast<void*>(&ShadowPort::Create),reinterpret_cast<void**>(&ShadowPort::createOriginal)},{reinterpret_cast<void*>(backend+0x5f1d0),reinterpret_cast<void*>(&ShadowPort::Factory),reinterpret_cast<void**>(&ShadowPort::factoryOriginal)}};
  shadowInstalled=HookGroup("Shadow",shadows);fprintf(logFile,"Shadow hooks installed=%u; factory signature verified\n",shadowInstalled);return true;
 }
 inline void Report(){ShadowPort::Report();WaterHistory::Report();fprintf(logFile,"Water draw targets=%llu bindingCapacityMisses=%llu shaders=%u installed=%u shadowInstalled=%u\n",targetDraws.load(),exhausted.load(),shaderCount.load(),installed,shadowInstalled);}
